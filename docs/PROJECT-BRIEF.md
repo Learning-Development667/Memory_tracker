@@ -46,8 +46,8 @@ A big job with steps counts as a short job while it has a next step, so it does 
 | Stage | What | State |
 | --- | --- | --- |
 | 1 | The app on one phone: lists, capture by sentence and speech, ordering, colours, steps, repeats, "I have 10 minutes", the in-app buzzer, the Duo layout | Built, this version |
-| 2 | Sharing between the two phones and sign-in, in Daybook's pattern: Firebase sign-in and Firestore, with a Cloudflare Worker bridge that alone writes who belongs | Built and tested on the emulator. Needs `docs/SETUP-SHARING.md` done before it is live |
-| 3 | Reminders when the app is closed: the bridge checks every minute and sends web push, with Quiet, Nudge and Buzzer repeats, Silence and quiet hours | Built and tested on the emulator. Live once sharing is set up; needs the Home Screen app and notifications allowed |
+| 2 | Sharing between the two phones and sign-in, in Daybook's pattern: Firebase sign-in and Firestore, with a Cloudflare Worker bridge that alone writes who belongs | Live on both phones, 28 Nov 2026 |
+| 3 | Reminders when the app is closed: the bridge checks every minute and sends web push, with Quiet, Nudge and Buzzer repeats, Silence and quiet hours | Live and confirmed on the phones, 28 Nov 2026 |
 | 4 | AI size guesses; add from Siri or the Action Button; morning summary | Needs stage 2 |
 | 5 | Capacitor wrap and TestFlight, for a buzzer that can sound through silent mode | After stage 3 is judged on the real phones |
 
@@ -61,4 +61,4 @@ A big job with steps counts as a short job while it has a next step, so it does 
 
 ## Still to decide
 - Whether the web buzzer is strong enough, or the TestFlight build is needed (stage 5).
-- Measured screen sizes from the real Duo, folded and unfolded, from `device.html`.
+- Measured screen sizes from the real Duo, folded and unfolded, from `device.html` (the layout already looks right on both screens).
