@@ -511,10 +511,15 @@ async function signOutHere() { await disablePush(sync); await sync.signOutNow();
 
 // Closed-app reminders: subscribe when sharing is on and notifications are allowed. Quietly does nothing otherwise.
 let pushTried = false, lastProblem = '';
+let pushError = '';
 async function refreshPush(loud) {
   if (!sync || !sync.status().circle) return false;
-  try { return await enablePush(sync, state.settings); }
-  catch (e) { if (loud) toast('Reminders with the app closed could not be switched on. ' + (e.message || '')); return false; }
+  try { const ok = await enablePush(sync, state.settings); pushError = ''; return ok; }
+  catch (e) {
+    pushError = (e && (e.name === 'NotAllowedError' ? 'the phone refused to register' : e.message)) || 'unknown';
+    if (loud) toast('Reminders with the app closed could not be switched on: ' + pushError + '.');
+    return false;
+  }
 }
 let quietTimer = null;
 function quietChanged() { store.save(); clearTimeout(quietTimer); if (pushOn()) quietTimer = setTimeout(() => refreshPush(false), 800); }
@@ -637,6 +642,24 @@ function openSettings() {
   };
 
   const noteState = el('p', { class: 'rownote' });
+  // A checklist of everything a closed-app reminder needs, in order, and a test that goes the whole way.
+  const checks = el('ul', { class: 'checks', 'aria-live': 'polite' });
+  const testBtn = el('button', { type: 'button', class: 'second', text: 'Send a test reminder', onclick: async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Sending...'; unlockSound();
+    try {
+      if (notifyState() === 'default') await askToNotify();
+      await refreshPush(true);
+      drawNote();
+      if (!pushOn()) { toast('Not sent: this phone is not registered for reminders yet. See the list above.'); return; }
+      const r = await sync.call('/push-test');
+      const why = r.status ? ' (' + r.status + (r.reason ? ', ' + r.reason : '') + ')' : (r.reason ? ' (' + r.reason + ')' : '');
+      toast(r.result === 'sent' ? 'Sent. It should arrive in a few seconds, even with Round TUIT closed. Nothing? Check iPhone Settings, Notifications, Round TUIT, and any Focus.'
+        : r.result === 'unregistered' ? 'Not sent: the bridge has no registration for this phone. Tap again.'
+        : r.result === 'gone' ? 'Apple says this registration is no longer valid' + why + '. Tap again to register afresh.'
+        : 'Apple refused it' + why + '. Send me a screenshot of this.');
+    } catch (err) { toast('Could not reach the bridge: ' + (err.message || 'unknown') + '.'); }
+    finally { btn.disabled = false; btn.textContent = 'Send a test reminder'; drawNote(); }
+  } });
   const noteBtn = el('button', { type: 'button', class: 'second', text: 'Turn on notifications', onclick: async (e) => {
     const btn = e.currentTarget; btn.disabled = true; unlockSound();
     if (notifyState() === 'default') await askToNotify();
@@ -645,6 +668,14 @@ function openSettings() {
   } });
   const drawNote = () => {
     const s = notifyState(), sharedOn = !!(sync && sync.status().circle);
+    const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const item = (ok, yes, no) => el('li', { class: ok ? 'ok' : 'no' }, el('span', { class: 'mark', 'aria-hidden': 'true', text: ok ? '✓' : '✕' }), el('span', { text: ok ? yes : no }));
+    checks.replaceChildren(
+      item(home, 'Opened from the Home Screen', 'Opened in Safari, not from the Home Screen icon'),
+      item(s === 'granted', 'Notifications allowed', s === 'denied' ? 'Notifications are off for Round TUIT in iPhone Settings' : 'Notifications not allowed yet'),
+      item(sharedOn, 'Sharing is on', 'Sharing is not on yet'),
+      item(pushOn(), 'Registered for reminders with the app closed', 'Not registered for reminders with the app closed' + (pushError ? ': ' + pushError : '')));
+    testBtn.hidden = !sharedOn;
     const wantPush = s === 'granted' && sharedOn && canPush() && !pushOn();
     noteBtn.hidden = !(s === 'default' || wantPush);
     noteBtn.textContent = s === 'default' ? 'Turn on notifications' : 'Get reminders with the app closed';
@@ -679,6 +710,8 @@ function openSettings() {
       el('label', { class: 'row', for: 'qTo' }, el('span', { text: 'Until' }), el('input', { type: 'time', id: 'qTo', value: s.quietTo, onchange: (e) => { if (e.target.value) { s.quietTo = e.target.value; quietChanged(); } } })),
       el('p', { class: 'rownote', text: 'In quiet hours a Nudge waits until morning. A Buzzer you set for a time still sounds.' })),
     noteBtn,
+    checks,
+    testBtn,
     el('button', { type: 'button', class: 'second', text: 'Try the buzzer', onclick: () => { sheet.close(); openBuzzer(null); } }),
 
     el('h3', { class: 'sechead', text: 'About' }),

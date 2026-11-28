@@ -48,6 +48,8 @@ export function unlockSound() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // Safari 17 and later: play like an alarm, not like a web page, so the ring/silent switch does not mute it.
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
     if (!ctx) ctx = new AC();
     if (ctx.state === 'suspended') ctx.resume();
   } catch (e) { /* no sound here */ }
@@ -64,6 +66,8 @@ function beep() {
   });
   if (navigator.vibrate) { try { navigator.vibrate([180, 80, 180]); } catch (e) {} }
 }
+// One short chime, for a Quiet or Nudge reminder while the app is open.
+export function chime() { unlockSound(); beep(); }
 export function startSound() { unlockSound(); stopSound(); beep(); beepTimer = setInterval(beep, 1100); }
 export function stopSound() { clearInterval(beepTimer); beepTimer = null; }
 
@@ -96,7 +100,7 @@ export function startReminders(ui) {
       t.alertedAt = now; changed = true;
       // With closed-app reminders on, the bridge sends background notifications; this would double them.
       if (document.hidden) { if (!(ui.pushOn && ui.pushOn())) showNotification(t, t.remind === 'nudge' ? 'Still to do' : 'Time to do this'); }
-      else ui.toast('Time to: ' + t.title);
+      else { chime(); ui.toast('Time to: ' + t.title); }
     }
     if (buzz.length) {
       const t = buzz[0];

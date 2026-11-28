@@ -5,7 +5,7 @@
 // Secret: FIREBASE_SERVICE_ACCOUNT (the service account's JSON key). Never printed or logged.
 // Vars (wrangler.toml): FIREBASE_PROJECT_ID, ALLOWED_ORIGINS.
 
-import { cleanSubscription, vapidKeys, sendPush } from './push.js';
+import { cleanSubscription, vapidKeys, sendPush, sendPushDetailed } from './push.js';
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -283,6 +283,18 @@ const routes = {
       sub, quietOn: q.on !== false, quietFrom: time(q.from, '22:00'), quietTo: time(q.to, '07:00'), tz: zone, at: Date.now(),
     } }]);
     return { on: true };
+  },
+
+  // Sends a test reminder to this phone now, and says what the push service answered.
+  async '/push-test'(fs, who, body, deps, env) {
+    const have = await whereIs(fs, who.uid);
+    if (!have) throw new Refused(403, 'Start sharing on this phone first.');
+    const mine = await fs.get('circles/' + have.circle + '/push/' + who.uid);
+    if (!mine) return { result: 'unregistered', status: 0, reason: '' };
+    const out = await sendPushDetailed(mine.data.sub, { title: 'Round TUIT', body: 'This is a test reminder. Reminders reach this phone.', id: '', kind: 'test' }, await vapidKeys(fs),
+      { hostOk: deps.pushHostOk, subject: env.VAPID_SUBJECT || 'https://learning-development667.github.io/Memory_tracker/', now: Date.now(), ttl: 300 });
+    if (out.result === 'gone') await fs.remove('circles/' + have.circle + '/push/' + who.uid);
+    return out;
   },
 
   async '/push-off'(fs, who) {

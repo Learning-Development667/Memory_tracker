@@ -277,3 +277,13 @@ html.text-huge .calday .n { width: 42px; height: 42px; }
 /* Wide enough for 44 px days without reaching past the other cards. */
 @media (min-width: 360px) { .planner { margin-left: 0; margin-right: 0; } }
 .calday.today.on .n { box-shadow: 0 0 0 3px var(--apricot); }
+
+/* Reminders checklist */
+.checks { border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.checks li { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; overflow-wrap: anywhere; }
+.checks li + li { border-top: 1px solid var(--line); }
+.checks li > span:last-child { min-width: 0; }
+.checks .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: .875rem; font-weight: 700; color: #fff; }
+.checks .ok .mark { background: var(--ok-fill); }
+.checks .no .mark { background: var(--bad-fill); }
+.checks .no { color: var(--ink); font-weight: 600; }

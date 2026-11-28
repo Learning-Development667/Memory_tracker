@@ -265,6 +265,17 @@ try {
   expect((await call('/push-key', kit)).status === 403, 'the bridge gave its push key to someone on no list');
   expect((await call('/push', alex, { subscription, quiet: { on: false, from: '22:00', to: '07:00' }, tz: 'Europe/London' })).ok, 'the bridge refused a good subscription');
 
+  // The test button: sends straight away and reports what the push service said.
+  pushed.length = 0;
+  const t1 = await (await call('/push-test', alex)).json();
+  expect(t1.result === 'sent' && pushed.length === 1, 'the test reminder was not sent: ' + JSON.stringify(t1));
+  pushReply = 403;
+  const t2 = await (await call('/push-test', alex)).json();
+  pushReply = 201;
+  expect(t2.result === 'failed' && t2.status === 403, 'a refused test did not say why: ' + JSON.stringify(t2));
+  expect((await (await call('/push-test', kit)).json()).message, 'the test button answered someone on no list');
+  pushed.length = 0;
+
   // A Buzzer job saved from Alex's phone, and a job for Sam that must not reach Alex.
   await a.tab('Mine');
   await a.page.click('#addBtn');

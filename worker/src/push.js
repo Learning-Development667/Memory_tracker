@@ -97,8 +97,13 @@ export async function vapidHeader(endpoint, vapid, subject, now) {
 
 // Sends one message. Returns 'sent', 'gone' (the phone no longer has this subscription) or 'failed'.
 export async function sendPush(sub, message, vapid, opts) {
+  return (await sendPushDetailed(sub, message, vapid, opts)).result;
+}
+
+// The same, with what the push service answered: { result, status, reason }. For the test button.
+export async function sendPushDetailed(sub, message, vapid, opts) {
   const o = opts || {};
-  if (!(o.hostOk || isPushHost)(sub.endpoint)) return 'gone';
+  if (!(o.hostOk || isPushHost)(sub.endpoint)) return { result: 'gone', status: 0, reason: 'not a push service' };
   const body = await encryptPush(JSON.stringify(message), sub.keys);
   let r;
   try {
@@ -111,7 +116,9 @@ export async function sendPush(sub, message, vapid, opts) {
       },
       body,
     });
-  } catch (e) { return 'failed'; }
-  if (r.status === 404 || r.status === 410) return 'gone';
-  return r.ok ? 'sent' : 'failed';
+  } catch (e) { return { result: 'failed', status: 0, reason: 'could not reach the push service' }; }
+  let reason = '';
+  if (!r.ok) { try { const t = await r.text(); try { reason = String(JSON.parse(t).reason || ''); } catch (x) { reason = t.slice(0, 120); } } catch (x) { /* no body */ } }
+  const result = r.status === 404 || r.status === 410 ? 'gone' : r.ok ? 'sent' : 'failed';
+  return { result, status: r.status, reason };
 }
