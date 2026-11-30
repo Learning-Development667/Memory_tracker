@@ -61,4 +61,3 @@ A big job with steps counts as a short job while it has a next step, so it does 
 
 ## Still to decide
 - Whether the web buzzer is strong enough, or the TestFlight build is needed (stage 5).
-- Measured screen sizes from the real Duo, folded and unfolded, from `device.html` (the layout already looks right on both screens).

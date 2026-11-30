@@ -287,3 +287,9 @@ html.text-huge .calday .n { width: 42px; height: 42px; }
 .checks .ok .mark { background: var(--ok-fill); }
 .checks .no .mark { background: var(--bad-fill); }
 .checks .no { color: var(--ink); font-weight: 600; }
+/* Your reminders */
+.upcoming > * + * { margin-top: 8px; }
+.upcoming .lvl { flex: none; min-width: 4.6em; padding: 2px 8px; border-radius: 8px; font-size: .875rem; font-weight: 700; text-align: center; background: var(--line); color: var(--ink); }
+.upcoming .lvl-buzzer { background: var(--plum); color: var(--on-plum); }
+.upcoming .lvl-nudge { background: var(--apricot); color: #17263A; }
+.upcoming b { font-weight: 600; }

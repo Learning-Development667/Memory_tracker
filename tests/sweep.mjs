@@ -19,8 +19,9 @@ const server = createServer(async (req, res) => {
     if (path.endsWith('/')) path += 'index.html';
     const file = join(ROOT, path);
     if (!file.startsWith(ROOT)) throw new Error('outside');
+    const body = await readFile(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(body);
   } catch (e) { res.writeHead(404); res.end('not found'); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -125,8 +126,6 @@ for (const width of WIDTHS) {
   }
   const { context, page } = await open(width, 844, 1, null);
   await check(page, width + ' welcome');
-  await page.goto(BASE + 'device.html');
-  await check(page, width + ' screen check');
   await context.close();
 }
 

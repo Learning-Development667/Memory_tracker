@@ -1,6 +1,6 @@
 // Round TUIT: the screens.
 
-import { MIN, DAY, SIZES, BANDS, arrange, isStale, effectiveSize, openSteps, sizeIndex, sizeInfo, dueWords, whenWords, startOfDay, endOfDay, nextRepeat, plannedToday, nextWorkDay, dayWord } from './order.js';
+import { MIN, DAY, SIZES, BANDS, arrange, isStale, effectiveSize, openSteps, sizeIndex, sizeInfo, dueWords, whenWords, startOfDay, endOfDay, nextRepeat, plannedToday, nextWorkDay, dayWord, alertAt } from './order.js';
 import { parseSentence, guessSize, whenStops } from './parse.js';
 import * as store from './store.js';
 import { speakButton, stopSpeech, canSpeak } from './speech.js';
@@ -644,6 +644,33 @@ function openSettings() {
   const noteState = el('p', { class: 'rownote' });
   // A checklist of everything a closed-app reminder needs, in order, and a test that goes the whole way.
   const checks = el('ul', { class: 'checks', 'aria-live': 'polite' });
+  // What will remind this phone, and when: every dated job on my list or Either of us that is not done.
+  const upcoming = el('div', { class: 'upcoming' });
+  const bridgeLine = el('p', { class: 'hint' });
+  const drawUpcoming = (status) => {
+    const now = Date.now(), last = (status && status.lastSent) || {};
+    const jobs = state.tasks.filter((t) => !t.doneAt && t.due && (t.list === store.me() || t.list === 'either'))
+      .map((t) => ({ t, at: alertAt(t) })).sort((a, b) => a.at - b.at).slice(0, 8);
+    const level = (t) => (LEVELS.find((l) => l.key === t.remind) || LEVELS[0]).name;
+    const when = (ms) => (ms <= now ? 'Due since ' : '') + whenWords(ms, true, now);
+    upcoming.replaceChildren(
+      el('p', { class: 'lab', text: 'Your reminders' }),
+      jobs.length ? el('ul', { class: 'checks' }, jobs.map(({ t, at }) => el('li', {},
+        el('span', { class: 'lvl lvl-' + t.remind, text: level(t) }),
+        el('span', {}, el('b', { text: t.title }), el('br'), when(at) + (last[t.id] ? '. Last sent ' + whenWords(last[t.id], true, now).replace(/^Today, /, '') : '')))))
+        : el('p', { class: 'hint', text: 'None of your jobs has a reminder yet. A job reminds you once it has a date. For one that keeps going until it is done, set its Reminder to Buzzer.' }));
+    if (status) {
+      const mins = status.checkedAt ? Math.round((now - status.checkedAt) / MIN) : null;
+      bridgeLine.textContent = mins === null ? 'The bridge has not checked for due jobs yet.'
+        : mins <= 3 ? 'The bridge checked for due jobs ' + (mins <= 1 ? 'just now' : mins + ' minutes ago') + '.' + (status.errors ? ' It had a problem: ' + status.lastError : '')
+        : 'The bridge last checked ' + mins + ' minutes ago. It should check every minute: send me a screenshot of this.';
+    }
+  };
+  const loadStatus = async () => {
+    drawUpcoming(null);
+    if (!sync || !sync.status().circle) { bridgeLine.textContent = ''; return; }
+    try { drawUpcoming(await sync.call('/status')); } catch (e) { bridgeLine.textContent = 'Could not ask the bridge: ' + (e.message || 'unknown') + '.'; }
+  };
   const testBtn = el('button', { type: 'button', class: 'second', text: 'Send a test reminder', onclick: async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Sending...'; unlockSound();
     try {
@@ -712,14 +739,15 @@ function openSettings() {
     noteBtn,
     checks,
     testBtn,
+    upcoming,
+    bridgeLine,
     el('button', { type: 'button', class: 'second', text: 'Try the buzzer', onclick: () => { sheet.close(); openBuzzer(null); } }),
 
     el('h3', { class: 'sechead', text: 'About' }),
-    el('a', { class: 'second linkrow', href: 'device.html', text: 'Screen check' }),
-    el('p', { class: 'about', text: 'Round TUIT, version 0.3. Made by Mark 1 Apps Ltd.' }),
+    el('p', { class: 'about', text: 'Round TUIT, version 0.4. Made by Mark 1 Apps Ltd.' }),
   ];
   openSheet('Settings', body, share.stop);
-  drawColours(); drawNote(); share.draw();
+  drawColours(); drawNote(); share.draw(); loadStatus();
 }
 
 /* ---------- the buzzer ---------- */

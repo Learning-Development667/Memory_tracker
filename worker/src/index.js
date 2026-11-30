@@ -297,6 +297,21 @@ const routes = {
     return out;
   },
 
+  // When the bridge last checked for due jobs, and when it last sent each of this person's reminders.
+  async '/status'(fs, who) {
+    const have = await whereIs(fs, who.uid);
+    if (!have) throw new Refused(403, 'Start sharing on this phone first.');
+    const beat = await fs.get('config/heartbeat');
+    const sent = await fs.get('circles/' + have.circle + '/bridge/sent');
+    const registered = !!(await fs.get('circles/' + have.circle + '/push/' + who.uid));
+    const mine = {};
+    for (const [k, v] of Object.entries((sent && sent.data) || {})) {
+      const at = k.lastIndexOf('__');
+      if (at > 0 && k.slice(at + 2) === who.uid) mine[k.slice(0, at)] = v.last;
+    }
+    return { checkedAt: beat ? beat.data.at : 0, errors: beat ? beat.data.errors : 0, lastError: beat ? beat.data.lastError : '', registered, lastSent: mine };
+  },
+
   async '/push-off'(fs, who) {
     const have = await whereIs(fs, who.uid);
     if (have) await fs.remove('circles/' + have.circle + '/push/' + who.uid);
@@ -423,10 +438,13 @@ export function makeScheduler(deps) {
     if (!env.FIREBASE_PROJECT_ID || (deps.needsSecret && !env.FIREBASE_SERVICE_ACCOUNT)) return 0;
     const fs = store(deps.database(env)), now = deps.now ? deps.now() : Date.now();
     const vapid = await vapidKeys(fs);
-    let count = 0;
+    let count = 0, errors = 0, lastError = '';
     for (const c of await fs.list('circles', 2000)) {
-      try { count += await remindCircle(fs, c.id, now, vapid, deps, env); } catch (e) { /* one list failing does not stop the rest */ }
+      try { count += await remindCircle(fs, c.id, now, vapid, deps, env); }
+      catch (e) { errors++; lastError = String((e && e.message) || e).slice(0, 200); } // one list failing does not stop the rest
     }
+    // A heartbeat, so the phones can show when the bridge last checked. Never holds job details.
+    try { await fs.commit([{ path: 'config/heartbeat', data: { at: now, sent: count, errors, lastError } }]); } catch (e) { /* not worth failing the run for */ }
     return count;
   };
 }

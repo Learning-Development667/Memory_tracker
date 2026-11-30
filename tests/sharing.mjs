@@ -70,8 +70,9 @@ const siteServer = createServer(async (req, res) => {
     }
     const file = join(ROOT, path);
     if (!file.startsWith(ROOT)) throw new Error('outside');
+    const body = await readFile(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
-    res.end(await readFile(file));
+    res.end(body);
   } catch (e) { res.writeHead(404); res.end('not found'); }
 });
 site = await listen(siteServer);
@@ -321,6 +322,9 @@ try {
     pushed.length = 0;
     expect(await at(T + MIN) === 0, 'the buzzer repeated after one minute instead of two');
     expect(await at(T + 2 * MIN) === 1, 'the buzzer did not come back after two minutes');
+    const st = await (await call('/status', alex)).json();
+    expect(st.checkedAt === T + 2 * MIN && st.registered && st.lastSent[tablets.name.split('/').pop()] === T + 2 * MIN, 'the status did not show the last check and send: ' + JSON.stringify(st));
+    expect((await call('/status', kit)).status === 403, 'the status answered someone on no list');
 
     // Silence for 10 minutes, as the buzzer screen does.
     await fetch(DOCS.replace(/\/documents$/, '') + '/documents' + tablets.name.split('/documents')[1] + '?updateMask.fieldPaths=silencedUntil', { method: 'PATCH', headers: Object.assign({ 'content-type': 'application/json' }, owner), body: JSON.stringify({ fields: { silencedUntil: { integerValue: String(T + 2 * MIN + 10 * MIN) } } }) });
