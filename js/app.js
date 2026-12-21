@@ -1,7 +1,7 @@
 // Round TUIT: the screens.
 
 import { MIN, DAY, SIZES, BANDS, arrange, isStale, effectiveSize, openSteps, sizeIndex, sizeInfo, dueWords, whenWords, startOfDay, endOfDay, nextRepeat, plannedToday, nextWorkDay, dayWord, alertAt } from './order.js';
-import { parseSentence, guessSize, whenStops } from './parse.js';
+import { parseSentence, guessSize, whenStops, parseList } from './parse.js';
 import * as store from './store.js';
 import { speakButton, stopSpeech, canSpeak } from './speech.js';
 import { LEVELS, SILENCE_FOR, startReminders, startSound, stopSound, unlockSound, askToNotify, notifyState } from './alarm.js';
@@ -111,6 +111,7 @@ function jobRow(t, now, opts) {
   if (label) { const s = el('span', {}, el('i', { class: 'dot' }), label.name); bits.push(s); }
   if (t.due && !t.doneAt && t.remind !== 'quiet') bits.push(document.createTextNode(t.remind === 'buzzer' ? 'Buzzer' : 'Nudge'));
   if (t.repeat) bits.push(document.createTextNode(REPEATS.find((r) => r[0] === t.repeat)[1]));
+  if (t.notes) bits.push(document.createTextNode(/https?:\/\//.test(t.notes) ? 'Notes and link' : 'Notes'));
   const byMe = t.addedBy === store.me();
   if (t.list === 'either' ? !byMe : t.addedBy !== t.list) bits.push(document.createTextNode('From ' + (byMe ? 'you' : store.nameOf(t.addedBy))));
   if (t.doneAt) bits.push(document.createTextNode('Done by ' + (t.doneBy === store.me() ? 'you' : store.nameOf(t.doneBy))));
@@ -328,8 +329,8 @@ function openJob(task, opts) {
   const o = opts || {}, adding = !task, now = Date.now();
   const stops = whenStops(now);
   const f = adding
-    ? { due: null, hasTime: false, size: 15, sizeFrom: 'guess', list: view.list, remind: 'quiet', label: '', repeat: '', steps: [], workDays: [] }
-    : { due: task.due, hasTime: task.hasTime, size: task.size, sizeFrom: task.sizeFrom, list: task.list, remind: task.remind, label: task.label, repeat: task.repeat, steps: (task.steps || []).map((s) => Object.assign({}, s)), workDays: (task.workDays || []).map(startOfDay) };
+    ? { due: null, hasTime: false, size: 15, sizeFrom: 'guess', list: view.list, remind: 'quiet', label: '', repeat: '', steps: [], workDays: [], notes: '' }
+    : { due: task.due, hasTime: task.hasTime, size: task.size, sizeFrom: task.sizeFrom, list: task.list, remind: task.remind, label: task.label, repeat: task.repeat, steps: (task.steps || []).map((s) => Object.assign({}, s)), workDays: (task.workDays || []).map(startOfDay), notes: task.notes || '' };
   const touched = { when: false, size: false, list: false, remind: false };
   let stopLabel = '';
 
@@ -437,7 +438,7 @@ function openJob(task, opts) {
     if (f.repeat && !f.due) { f.due = endOfDay(Date.now()); f.hasTime = false; }
     const today = startOfDay(Date.now());
     const workDays = [...new Set(f.workDays.map(startOfDay))].filter((d) => d >= today).sort((a, b) => a - b);
-    const fields = { title: name, due: f.due, hasTime: f.hasTime, size: f.size, sizeFrom: f.sizeFrom, list: f.list, remind: f.remind, label: f.label, repeat: f.repeat, steps, workDays };
+    const fields = { title: name, due: f.due, hasTime: f.hasTime, size: f.size, sizeFrom: f.sizeFrom, list: f.list, remind: f.remind, label: f.label, repeat: f.repeat, steps, workDays, notes: f.notes.trim().slice(0, 2000) };
     if (adding) {
       state.tasks.push(store.newTask(fields));
       sheet.close(); store.save();
@@ -459,6 +460,7 @@ function openJob(task, opts) {
     el('label', { class: 'lab', for: 'jt', text: 'What needs doing?' }),
     title, speak,
     adding ? understood : null,
+    adding ? el('button', { type: 'button', class: 'linkbtn', text: 'Paste a list of jobs instead', onclick: () => openPaste(title.value) }) : null,
     el('div', { class: 'field' },
       el('div', { class: 'top' }, el('label', { class: 'lab', for: 'whenRange', text: 'When' }), whenOut),
       whenRange,
@@ -470,6 +472,7 @@ function openJob(task, opts) {
       el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', { text: '5 minutes' }), el('span', { text: 'A week' }))),
     planner.box,
     el('div', { class: 'rows' }, list.row),
+    notesField(f),
     el('details', { class: 'more', open: !adding },
       el('summary', { text: 'Reminder, colour, repeats and steps' }),
       el('div', { class: 'inner' },
@@ -488,6 +491,73 @@ function openJob(task, opts) {
   showSize(); drawSteps(); showWhen(false);
   if (o.speak && speak) speak.click();
   else if (adding) title.focus();
+}
+
+// Notes on a job: free text, with any links shown as buttons that open them.
+function notesField(f) {
+  const links = el('div', { class: 'notelinks' });
+  const drawLinks = () => {
+    const urls = [...new Set((f.notes.match(/\bhttps?:\/\/[^\s<>"]+/gi) || []).map((u) => u.replace(/[).,;:]+$/, '')))];
+    links.replaceChildren(...urls.map((u) => {
+      let host = u;
+      try { const x = new URL(u); host = x.hostname.replace(/^www\./, '') + (x.pathname.length > 1 ? x.pathname.replace(/\/$/, '') : ''); } catch (e) { /* show it as written */ }
+      return el('a', { class: 'second linkrow notelink', href: u, target: '_blank', rel: 'noopener noreferrer', text: 'Open ' + host });
+    }));
+  };
+  const box = el('textarea', { id: 'jNotes', rows: '3', class: 'notes', placeholder: 'Anything worth remembering, and links', value: f.notes,
+    oninput: (e) => { f.notes = e.target.value; drawLinks(); fit(); } });
+  // Grow to fit what is written, up to about ten lines.
+  const fit = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 320) + 'px'; };
+  requestAnimationFrame(fit);
+  drawLinks();
+  return el('div', { class: 'notesfield' }, el('label', { class: 'lab', for: 'jNotes', text: 'Notes' }), box, links);
+}
+
+// Paste a list: one job per line or numbered item. Shows what it found before adding anything.
+function openPaste(start) {
+  let found = [];
+  const box = el('textarea', { id: 'pasteBox', rows: '9', class: 'notes', placeholder: '1. Switch the phone bill to the business card. Due 31 January.\n2. Book the car in by Friday, for ' + (state.profile.names[store.other()] || 'the other person') + '.', value: start || '' });
+  const lists = [store.me(), store.other(), 'either'].map((id) => [id, id === store.me() ? 'Mine' : store.listTitle(id) + (id === 'either' ? '' : ' list')]);
+  const to = selectRow('Add to', lists, view.list, () => {}, 'pasteList');
+  const preview = el('div', { class: 'pastepreview', 'aria-live': 'polite' });
+  const addBtn = el('button', { type: 'button', class: 'primary', hidden: true });
+  const ctx = () => ({ now: Date.now(), me: store.me(), other: store.other(), otherName: state.profile.names[store.other()] });
+  const ticked = () => found.filter((j) => j.keep);
+  const drawAdd = () => { const n = ticked().length; addBtn.hidden = !found.length; addBtn.disabled = !n; addBtn.textContent = n === 1 ? 'Add 1 job' : 'Add ' + n + ' jobs'; };
+  const read = () => {
+    found = parseList(box.value, ctx()).map((j) => Object.assign(j, { keep: true }));
+    if (!found.length) { preview.replaceChildren(el('p', { class: 'hint', text: 'No jobs found yet. Put each job on its own line, or number them.' })); drawAdd(); return; }
+    const now = Date.now();
+    preview.replaceChildren(
+      el('p', { class: 'lab', text: found.length === 1 ? '1 job found. Untick any you do not want.' : found.length + ' jobs found. Untick any you do not want.' }),
+      el('ul', { class: 'rows found' }, found.map((j, i) => el('li', {},
+        el('label', { class: 'foundrow', for: 'keep' + i },
+          el('input', { type: 'checkbox', id: 'keep' + i, checked: true, onchange: (e) => { j.keep = e.target.checked; drawAdd(); } }),
+          el('span', {},
+            el('b', { text: j.title }),
+            el('span', { class: 'meta', text: [j.due ? 'Due ' + whenWords(j.due, j.hasTime, now) : 'No date', sizeInfo(j.size).short, j.list ? (j.list === store.me() ? 'Mine' : store.listTitle(j.list)) : null, j.notes ? (/https?:/.test(j.notes) ? 'Notes and link' : 'Notes') : null].filter(Boolean).join(' · ') })))))));
+    drawAdd();
+  };
+  addBtn.addEventListener('click', () => {
+    const jobs = ticked();
+    if (!jobs.length) return;
+    for (const j of jobs) {
+      state.tasks.push(store.newTask({ title: j.title, due: j.due, hasTime: j.hasTime, size: j.size, sizeFrom: j.sizeFrom,
+        list: j.list || to.sel.value, remind: j.remind || 'quiet', notes: (j.notes || '').slice(0, 2000) }));
+    }
+    sheet.close(); store.save();
+    toast(jobs.length === 1 ? 'Added 1 job' : 'Added ' + jobs.length + ' jobs');
+  });
+  const speak = speakButton(box, toast);
+  openSheet('Paste a list', [
+    el('label', { class: 'lab', for: 'pasteBox', text: 'Your list' }),
+    el('p', { class: 'hint', text: 'One job per line, or a numbered list. Say when each is due ("Due 31 January", "by Friday") and whose it is ("for ' + (state.profile.names[store.other()] || 'Sam') + '"). Anything else, and links, is kept as notes.' }),
+    box, speak,
+    el('div', { class: 'rows' }, to.row),
+    el('button', { type: 'button', class: 'second', text: 'Read the list', onclick: read }),
+    preview, addBtn,
+  ]);
+  if (start) read(); else box.focus();
 }
 
 function openFit() {
@@ -744,7 +814,7 @@ function openSettings() {
     el('button', { type: 'button', class: 'second', text: 'Try the buzzer', onclick: () => { sheet.close(); openBuzzer(null); } }),
 
     el('h3', { class: 'sechead', text: 'About' }),
-    el('p', { class: 'about', text: 'Round TUIT, version 0.4. Made by Mark 1 Apps Ltd.' }),
+    el('p', { class: 'about', text: 'Round TUIT, version 0.5. Made by Mark 1 Apps Ltd.' }),
   ];
   openSheet('Settings', body, share.stop);
   drawColours(); drawNote(); share.draw(); loadStatus();

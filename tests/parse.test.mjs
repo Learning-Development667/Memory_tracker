@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSentence, guessSize, whenStops } from '../js/parse.js';
+import { parseSentence, guessSize, whenStops, parseList } from '../js/parse.js';
 import { HOUR, MIN } from '../js/order.js';
 
 const NOW = new Date(2026, 10, 24, 10, 0, 0).getTime(); // Tuesday 24 November 2026, 10:00
@@ -108,4 +108,41 @@ test('jobs that take days', () => {
   assert.equal(p('Build the shed, a three day job').size, 1440);
   assert.equal(p('Clear the garage, takes a week').size, 2400);
   assert.equal(p('Ring the plumber in 2 days').size, null, 'in 2 days is a date, not a length');
+});
+
+test('a pasted numbered list becomes one job each, with dates and notes', () => {
+  const text = [
+    'Please add these. They are bills to move to the business card.',
+    '',
+    '1. Switch the phone bill (£12.50 a month) to the business card. Due 24 December 2026 (next payment 25 December). May need a new account: check first. https://example.com/billing',
+    '2. Switch the broadband, two lines (about £13.52 a month), to the business card. Due 31 January 2027 (next payment 1 February).',
+    '3. Check the domains (£23.91 a year) renew on the business card; they are in the same account as the hosting. Due 30 September 2027.',
+    '4. Switch the insurance (£109.20 a year), to the business card, and turn off the add-ons so it does not renew at about £316. Due 1 October 2027 (renewal October). https://example.org/account',
+    '5. Book the car in by Friday, for Sam',
+  ].join('\n');
+  const jobs = parseList(text, ctx);
+  assert.equal(jobs.length, 5, 'the introduction is not a job');
+  assert.equal(jobs[0].title, 'Switch the phone bill (£12.50 a month) to the business card');
+  assert.deepEqual([new Date(jobs[0].due).getFullYear(), new Date(jobs[0].due).getMonth(), new Date(jobs[0].due).getDate()], [2026, 11, 24]);
+  assert.equal(jobs[0].notes, 'Next payment 25 December.\nMay need a new account: check first.\nhttps://example.com/billing');
+  assert.equal(jobs[1].title, 'Switch the broadband, two lines (about £13.52 a month), to the business card', 'a price is not a time');
+  assert.equal(new Date(jobs[1].due).getFullYear(), 2027);
+  assert.equal(jobs[2].title, 'Check the domains (£23.91 a year) renew on the business card');
+  assert.ok(jobs[2].notes.startsWith('They are in the same account'));
+  assert.equal(jobs[3].title, 'Switch the insurance (£109.20 a year), to the business card');
+  assert.ok(jobs[3].notes.startsWith('Turn off the add-ons'));
+  assert.equal(jobs[4].title, 'Book the car in');
+  assert.equal(jobs[4].list, 'b');
+  assert.equal(new Date(jobs[4].due).getDay(), 5);
+});
+
+test('a plain list, one job per line', () => {
+  const jobs = parseList('Tidy the snug\nRing the plumber by 3 today\n\nMow the lawn', ctx);
+  assert.deepEqual(jobs.map((j) => j.title), ['Tidy the snug', 'Ring the plumber', 'Mow the lawn']);
+  assert.ok(jobs[1].due);
+});
+
+test('prices are never read as times', () => {
+  assert.equal(p('Pay the £13.52 bill').due, null);
+  assert.equal(p('Pay the bill at 13.52').due !== null, true, 'with "at" it is a time');
 });

@@ -34,6 +34,9 @@ Two people in one home, each on their own iPhone: one iPhone Duo (the foldable) 
 | 27 Nov 2026 | Lengths go past a day: A day, Two days, Three days, A week (a working day is 8 hours). Typing "take me 2 days" sets it. |
 | 27 Nov 2026 | Jobs of half a day or more get a calendar of days to work on them. On a planned day the job moves up to Next up and says "Planned for today". |
 | 27 Nov 2026 | Either person can edit or add to either list. Edits never notify anyone. |
+| 21 Dec 2026 | Jobs carry notes; links in notes open with one tap. |
+| 21 Dec 2026 | Paste a list: one job per numbered line or per line. The first sentence is the job, "Due ..." gives the date, the rest and links become notes. A preview with tick boxes comes before anything is added. |
+| 21 Dec 2026 | Screen check page removed. |
 
 ## How the order works
 Every job has a size (5 minutes up to a big job) and may have a date.

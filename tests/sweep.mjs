@@ -113,6 +113,12 @@ for (const width of WIDTHS) {
       await page.locator('details.more > summary').click();
       await check(page, where + ' new job');
       await page.click('.sheethead .iconbtn');
+      await page.click('#addBtn');
+      await page.getByRole('button', { name: 'Paste a list of jobs instead' }).click();
+      await page.fill('#pasteBox', 'Do these.\n1. Switch the phone bill (£12.50 a month) to the business card. Due 31 January 2027 (next payment 1 February). https://example.com/billing/account/settings/with/a/very/long/path\n2. Book the car in by Friday, for Sam.\n3. Tidy the snug');
+      await page.getByRole('button', { name: 'Read the list' }).click();
+      await check(page, where + ' paste a list');
+      await page.click('.sheethead .iconbtn');
       await page.click('#settingsBtn');
       await check(page, where + ' settings');
       await page.getByRole('button', { name: 'Try the buzzer' }).click();
