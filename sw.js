@@ -1,9 +1,9 @@
 // Round TUIT service worker: the app opens with no signal, and a tapped reminder opens its job.
-const CACHE = 'round-tuit-v14';
+const CACHE = 'round-tuit-0.6';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'config.js', 'js/app.js', 'js/sync.js', 'js/push.js', 'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js', 'js/order.js', 'js/parse.js', 'js/store.js', 'js/speech.js', 'js/alarm.js', 'js/textsize.js',
+  'config.js', 'js/app.js', 'js/sync.js', 'js/push.js', 'js/version.js', 'version.json', 'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js', 'js/order.js', 'js/parse.js', 'js/store.js', 'js/speech.js', 'js/alarm.js', 'js/textsize.js',
   'fonts/fraunces-latin-wght-normal.woff2', 'fonts/inter-latin-wght-normal.woff2',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-180.png'];
+  'icons/icon-192.png', 'icons/mark1apps-plum.png', 'icons/mark1apps-apricot.png', 'icons/icon-512.png', 'icons/apple-touch-180.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

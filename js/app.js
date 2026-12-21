@@ -6,6 +6,7 @@ import * as store from './store.js';
 import { speakButton, stopSpeech, canSpeak } from './speech.js';
 import { LEVELS, SILENCE_FOR, startReminders, startSound, stopSound, unlockSound, askToNotify, notifyState } from './alarm.js';
 import { watchTextSize } from './textsize.js';
+import { APP_VERSION } from './version.js';
 import { enablePush, disablePush, pushOn, canPush } from './push.js';
 
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -214,6 +215,7 @@ function render() {
       el('summary', { text: 'Done today (' + doneToday.length + ')' }),
       el('ul', { class: 'jobs' }, doneToday.map((t) => jobRow(t, now)))));
   }
+  out.push(el('p', { class: 'appver', text: 'Round TUIT ' + APP_VERSION }));
   main.replaceChildren(...out);
 }
 
@@ -286,6 +288,7 @@ function dayPlanner(f, now, changed) {
   const prev = el('button', { type: 'button', class: 'iconbtn calnav', 'aria-label': 'Previous month', svg: CHEV('M15 5l-7 7 7 7'), onclick: () => { month.setMonth(month.getMonth() - 1); draw(); } });
   const next = el('button', { type: 'button', class: 'iconbtn calnav', 'aria-label': 'Next month', svg: CHEV('M9 5l7 7-7 7'), onclick: () => { month.setMonth(month.getMonth() + 1); draw(); } });
   const grid = el('div', { class: 'cal', role: 'group', 'aria-labelledby': 'planLab' });
+  const moveDue = el('div', { class: 'movedue', hidden: true });
   const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const draw = () => {
     const y = month.getFullYear(), m = month.getMonth();
@@ -310,13 +313,24 @@ function dayPlanner(f, now, changed) {
     }
     grid.replaceChildren(...cells);
     const chosen = f.workDays.filter((d) => d >= today);
+    const lastDay = chosen.length ? chosen[chosen.length - 1] : null;
+    const late = f.due && f.due < Date.now();
+    if (lastDay && f.due && (late || lastDay > endOfDay(f.due))) {
+      const target = dayWord(lastDay, now) + ' ' + new Date(lastDay).getDate() + ' ' + MONTHS[new Date(lastDay).getMonth()].slice(0, 3);
+      moveDue.replaceChildren(
+        el('p', { class: 'hint', text: late ? 'This job is overdue, and planning days does not change its due date.' : 'Your planned days go past the due date.' }),
+        el('button', { type: 'button', class: 'second', text: 'Move the due date to ' + target.replace(/^(Today|Tomorrow) \d+ \w+$/, '$1'), onclick: () => {
+          f.due = endOfDay(lastDay); f.hasTime = false; draw(); changed();
+        } }));
+      moveDue.hidden = false;
+    } else { moveDue.hidden = true; moveDue.replaceChildren(); }
     if (!chosen.length) summary.textContent = 'Tap the days you plan to work on it. On those days it moves up to Next up.';
     else {
       const names = chosen.map((d) => dayWord(d, now) + (Math.round((d - today) / DAY) < 7 && Math.round((d - today) / DAY) > 1 ? ' ' + new Date(d).getDate() + ' ' + MONTHS[new Date(d).getMonth()].slice(0, 3) : ''));
       summary.textContent = (chosen.length === 1 ? '1 day planned: ' : chosen.length + ' days planned: ') + (names.length > 4 ? names.slice(0, 4).join(', ') + ' and ' + (names.length - 4) + ' more' : names.join(', ')) + '.';
     }
   };
-  box.append(label, summary,
+  box.append(label, summary, moveDue,
     el('div', { class: 'calbar' }, prev, monthName, next),
     grid,
     el('p', { class: 'callegend', 'aria-hidden': 'true' }, el('span', { class: 'k today' }), 'Today ', el('span', { class: 'k due' }), 'Due date ', el('span', { class: 'k on' }), 'Planned'));
@@ -340,7 +354,7 @@ function openJob(task, opts) {
 
   // When
   const whenOut = el('output', { id: 'whenOut', for: 'whenRange' });
-  const whenRange = el('input', { type: 'range', id: 'whenRange', min: '0', max: String(stops.length - 1), step: '1', value: '0', 'aria-label': 'When' });
+  const whenRange = el('input', { type: 'range', id: 'whenRange', min: '0', max: String(stops.length - 1), step: '1', value: '0', 'aria-label': 'Due' });
   const picker = el('input', { type: 'datetime-local', id: 'whenPick', 'aria-label': 'Date and time', hidden: true });
   const pickBtn = el('button', { type: 'button', class: 'linkbtn', text: 'Pick a date and time', onclick: () => {
     picker.hidden = !picker.hidden;
@@ -427,6 +441,14 @@ function openJob(task, opts) {
   };
   title.addEventListener('input', read);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveJob(); } });
+  // Pasting several lines at once means a list: read it as one.
+  title.addEventListener('paste', (e) => {
+    if (!adding) return;
+    const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+    if (text.split(/\r?\n/).filter((l) => l.trim()).length < 2) return;
+    e.preventDefault();
+    openPaste((title.value ? title.value + '\n' : '') + text);
+  });
 
   const saveJob = () => {
     const raw = title.value.trim();
@@ -462,7 +484,7 @@ function openJob(task, opts) {
     adding ? understood : null,
     adding ? el('button', { type: 'button', class: 'linkbtn', text: 'Paste a list of jobs instead', onclick: () => openPaste(title.value) }) : null,
     el('div', { class: 'field' },
-      el('div', { class: 'top' }, el('label', { class: 'lab', for: 'whenRange', text: 'When' }), whenOut),
+      el('div', { class: 'top' }, el('label', { class: 'lab', for: 'whenRange', text: 'Due' }), whenOut),
       whenRange,
       el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', { text: 'No date' }), el('span', { text: 'Next week' })),
       pickBtn, picker),
@@ -814,7 +836,7 @@ function openSettings() {
     el('button', { type: 'button', class: 'second', text: 'Try the buzzer', onclick: () => { sheet.close(); openBuzzer(null); } }),
 
     el('h3', { class: 'sechead', text: 'About' }),
-    el('p', { class: 'about', text: 'Round TUIT, version 0.5. Made by Mark 1 Apps Ltd.' }),
+    el('p', { class: 'about', text: 'Round TUIT, version ' + APP_VERSION + '. Made by Mark 1 Apps Ltd.' }),
   ];
   openSheet('Settings', body, share.stop);
   drawColours(); drawNote(); share.draw(); loadStatus();
@@ -844,6 +866,33 @@ function openBuzzer(task) {
 buzzer.addEventListener('cancel', (e) => e.preventDefault()); // no way out but Done or Silence
 
 /* ---------- start ---------- */
+// A newer version on the website: offer it, rather than wait for the phone to notice.
+async function checkForUpdate() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const v = r.ok ? (await r.json()).version : '';
+    const bar = $('#updateBar');
+    if (!v || v === APP_VERSION) { bar.hidden = true; return; }
+    bar.replaceChildren(el('button', { type: 'button', class: 'updatebtn', onclick: async () => {
+      try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) { /* reload anyway */ }
+      location.reload();
+    } }, el('span', { text: 'Version ' + v + ' is ready.' }), el('b', { text: 'Update' })));
+    bar.hidden = false;
+  } catch (e) { /* no signal: try again next time */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+setTimeout(checkForUpdate, 1500);
+
+// The opening screen: show the version, then fade out after a moment.
+{
+  const opener = $('#opener'), ver = $('#opVer');
+  if (ver) ver.textContent = 'Version ' + APP_VERSION;
+  if (opener) {
+    setTimeout(() => opener.classList.add('gone'), 1300);
+    opener.addEventListener('animationend', (e) => { if (e.animationName === 'opener-out') opener.remove(); });
+  }
+}
+
 watchTextSize();
 store.subscribe(() => { if (!sheet.open || !sheet.querySelector('#jt')) render(); });
 $('#settingsBtn').addEventListener('click', openSettings);

@@ -20,6 +20,22 @@
 </head>
 <body>
 
+<!-- Opening screen. Plain HTML so it shows at once; js/app.js fades it out, and CSS hides it anyway if that never runs. -->
+<div class="opener" id="opener" aria-hidden="true">
+  <div class="op-in">
+    <div class="op-mark"><span class="ring"></span><span>TUIT</span></div>
+    <p class="op-name">Round TUIT</p>
+    <div class="op-maker">
+      <p>Made by</p>
+      <picture>
+        <source srcset="icons/mark1apps-apricot.png" media="(prefers-color-scheme: dark)">
+        <img src="icons/mark1apps-plum.png" alt="" width="120" height="101">
+      </picture>
+      <p class="op-ver" id="opVer">Version 0.6</p>
+    </div>
+  </div>
+</div>
+
 <header class="topbar">
   <div class="bar-in">
     <h1 class="wordmark"><span class="ring" aria-hidden="true"></span><span class="vh">Round </span><span>TUIT</span></h1>
@@ -30,6 +46,7 @@
   <nav class="lists bar-in" id="lists" aria-label="Lists"></nav>
 </header>
 
+<div class="updatebar bar-in" id="updateBar" hidden></div>
 <main class="main" id="main"></main>
 
 <div class="addbar" id="addbar">

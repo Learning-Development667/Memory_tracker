@@ -306,3 +306,30 @@ a.notelink { overflow-wrap: anywhere; text-align: left; justify-items: start; pa
 .foundrow b { display: block; font: 600 1.0625rem/1.3 var(--serif); overflow-wrap: anywhere; }
 .foundrow .meta { margin-top: 2px; }
 .pastepreview > * + * { margin-top: 10px; }
+
+/* Version and updates */
+.appver { margin-top: 28px; text-align: center; font-size: .9375rem; color: var(--slate); }
+.updatebar { padding-top: 10px; }
+.updatebtn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; border-radius: 16px; background: var(--plum); color: var(--on-plum); text-align: left; }
+.updatebtn > * { min-width: 0; }
+.updatebtn b { flex: none; padding: 6px 14px; border-radius: 12px; background: var(--apricot); color: #17263A; }
+.movedue { padding: 0 14px; }
+.movedue > * + * { margin-top: 8px; }
+
+/* Opening screen: Round TUIT first and largest, the maker smaller and below (brand guide, section 8). */
+.opener { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center; background: var(--page); pointer-events: none; animation: opener-out .45s ease 2.6s forwards; }
+.opener.gone { animation: opener-out .45s ease forwards; }
+@keyframes opener-out { to { opacity: 0; visibility: hidden; } }
+.op-in { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; padding: calc(24px + var(--safe-t)) 24px calc(24px + var(--safe-b)); text-align: center; }
+.op-mark { display: flex; align-items: center; gap: 14px; font: 600 min(3.25rem, 14vw)/1 var(--serif); letter-spacing: .03em; color: var(--plum); }
+.op-mark .ring { width: 1.05em; height: 1.05em; border-radius: 50%; border: .2em solid var(--apricot); animation: op-ring 1.1s ease both; }
+@keyframes op-ring { from { transform: scale(.6) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.op-name { font-size: .875rem; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--slate); }
+.op-maker { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 44px; color: var(--slate); font-size: .9375rem; }
+.op-maker img { display: block; width: 120px; height: auto; }
+.op-ver { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .op-mark .ring { animation: none; } }
+
+/* The new-version message drops down from the top. */
+.updatebar:not([hidden]) { animation: drop-in .35s ease both; }
+@keyframes drop-in { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }

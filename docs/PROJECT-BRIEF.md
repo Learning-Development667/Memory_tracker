@@ -37,6 +37,8 @@ Two people in one home, each on their own iPhone: one iPhone Duo (the foldable) 
 | 21 Dec 2026 | Jobs carry notes; links in notes open with one tap. |
 | 21 Dec 2026 | Paste a list: one job per numbered line or per line. The first sentence is the job, "Due ..." gives the date, the rest and links become notes. A preview with tick boxes comes before anything is added. |
 | 21 Dec 2026 | Screen check page removed. |
+| 21 Dec 2026 | Version shown at the foot of the list and on a short opening screen with the Mark 1 Apps line logo in Round TUIT's colours (plum, or apricot in dark mode), per the brand guide's endorsement rules. A message drops down when a newer version is on the website. The version lives in `js/version.js`, `version.json` and `sw.js`; a test keeps them matched. |
+| 21 Dec 2026 | "When" renamed "Due". Planning days never moves the due date by itself; the calendar offers to when the plan runs past it or the job is overdue. Pasting several lines into the normal box opens Paste a list. |
 
 ## How the order works
 Every job has a size (5 minutes up to a big job) and may have a date.
